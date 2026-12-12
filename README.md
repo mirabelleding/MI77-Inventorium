@@ -1,6 +1,15 @@
 # MI77-Inventorium
 
-*An evolving collection of knowledge, ideas, and explorations in architecture and engineering.*
+*A compendium of ideas and explorations in software architecture,
+computational systems, abstraction, and the art of composition.*
+
+## Engineering Philosophy
+
+- **Abstraction** — Generalization of common structures and behaviour through reusable interfaces and implementation-independent contracts.
+- **Composition** — Construction of systems through modularity, interoperability and component reuse.
+- **Implementation** — Computational realization of concepts, mathematical formulations and algorithms.
+- **Optimization** — Improvement of computational efficiency and resource utilization through empirical evaluation and trade-off analyses.
+- **Architecture** — Organization of component responsibilities, interfaces, dependencies and execution boundaries.
 
 ## Collections
 
