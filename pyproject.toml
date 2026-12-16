@@ -7,7 +7,7 @@ name = "MI77-Utils"
 version = "0.2.0"
 description = "Reusable Python utilities by MI77-LAB."
 readme = "atelier/mi77_utils/README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
     { name = "MI77-LAB" }
 ]
@@ -31,4 +31,5 @@ package-dir = {"" = "atelier"}
 
 [tool.setuptools.packages.find]
 where = ["atelier"]
-include = ["mi77_utils*"]
+include = ["mi77_utils", "mi77_utils.*"]
+namespaces = false
