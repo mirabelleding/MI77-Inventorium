@@ -169,7 +169,7 @@ for name, values in inputs.items():
 ```
 ## Interops
 
-#### SQL Scripts
+### SQL Scripts
 `df_to_sql()`<br>
 Generate a SQL file for `INSERT` statements from a pandas or Polars DataFrame.
 ```python
@@ -180,7 +180,7 @@ df_to_sql(df=some_df,
           file_name="output_file_name")
 ```
 ---
-#### MSOffice I/O
+### MSOffice I/O
 
 `decrypt_msoffice()` & `encrypt_msoffice()`<br>
 Decrypt/Encrypt supported file types into an in-memory `BytesIO` stream; password can be passed as argument or entered through automatic prompt, with optional persistence to a specified location via `save_to`.
@@ -216,10 +216,39 @@ Encryption and decryption are implemented using [`msoffcrypto-tool`](https://git
 
 *Legacy `.xls` decryption is experimental; `.ppt` support is partial and experimental. Encryption support is limited to OOXML formats and is experimental.*
 
+---
+
+### Escaped Hexadecimal Serialization
+
+`encode()` and `decode()` provide lossless transformation between
+byte sequences and escaped hexadecimal representations (`\xHH`).
+
+| Function | Return Type |
+| --- | --- |
+| `encode(data, encoding=None)` | Escaped hexadecimal string |
+| `decode(data, encoding=None)` | `bytes`, or `str` if an encoding is specified |
+
+```python
+from mi77_utils.interops import encode, decode
+
+# Textual data
+encoding = "your_encoding_of_choice"
+
+encoded = encode("MI77-LAB 🤍", encoding=encoding)
+decoded = decode(encoded, encoding=encoding)
+
+# Binary data
+data = bytes(range(256))
+
+assert decode(encode(data)) == data
+```
+
+*Character encoding must be explicitly specified for textual data
+and is independent of binary serialization.*
 
 ---
 
-#### Rendering
+### Rendering
 
 `mermaid_to_svg()`<br>
 Convert raw Mermaid definitions into SVG, with optional file persistence.
