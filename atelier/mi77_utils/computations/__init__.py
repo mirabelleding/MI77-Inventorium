@@ -1,5 +1,5 @@
-from .engine import ComputationEngine
+from .composer import ComputationComposer
 
 __all__ = [
-    "ComputationEngine",
+    "ComputationComposer",
 ]

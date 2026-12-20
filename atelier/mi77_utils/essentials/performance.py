@@ -5,7 +5,28 @@ from contextlib import contextmanager
 
 @contextmanager
 def performance_measure(name=None):
+    """
+    Measures execution time, CPU time, and traced memory usage
+    within a context-managed code block.
 
+    Parameters
+    ----------
+    name : str, optional
+        Descriptive name of the measured code block.
+
+    Yields
+    ------
+    None
+        Control to the measured code block.
+
+    Notes
+    -----
+    Performance measurements are printed upon exiting the context,
+    including when an exception occurs.
+
+    Memory measurements reflect Python memory allocations tracked
+    by tracemalloc rather than total process memory consumption.
+    """
     tracemalloc.start()
 
     memory_before, _ = tracemalloc.get_traced_memory()

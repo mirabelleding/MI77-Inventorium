@@ -12,10 +12,39 @@ def df_to_sql(
     batch_size: int = 1000,
 ) -> None:
     """
-    Generate a SQL file containing INSERT statements from a pandas DataFrame.
-    Column names are taken directly from the DataFrame.
-    Statements are batched to comply with SQL Server's 1,000-row limit for
-    INSERT ... VALUES. The generated script uses the GO batch separator.
+    Generates a SQL script containing batched INSERT statements
+    from a pandas or Polars DataFrame.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame or polars.DataFrame
+        DataFrame containing the records to insert.
+    target_table : str
+        Target table name, optionally including the schema.
+    file_name : str
+        Output file name or path, excluding the .sql extension.
+    batch_size : int, default 1000
+        Maximum number of records per INSERT statement.
+
+    Returns
+    -------
+    None
+
+    Notes
+    -----
+    Column names are taken directly from the input DataFrame.
+    Missing values are represented as SQL NULL, and single quotes
+    within string values are escaped.
+
+    Date and datetime values are formatted as YYYY-MM-DD,
+    excluding time components.
+
+    The default batch size follows SQL Server's 1,000-row limit
+    for INSERT ... VALUES statements. Batches are separated
+    using the GO command.
+
+    Table and column identifiers are used as supplied and are
+    not automatically quoted or validated.
     """
     def sql_value(v):
         if pd.isna(v):

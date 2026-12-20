@@ -12,17 +12,41 @@ def mermaid_to_svg(
     timeout: float | None = 60,
 ) -> Path | str:
     """
-    Convert a Mermaid definition to SVG.
+    Renders a Mermaid definition as SVG.
 
-    If svg_generation is True, save the SVG to output_path,
-    defaulting to mermaid_by_mi77.svg in the current working
-    directory, and return its path.
+    Parameters
+    ----------
+    mermaid_str : str
+        Mermaid diagram definition.
+    svg_generation : bool, default True
+        Whether to persist the rendered SVG to a file.
+        If False, return the SVG content directly.
+    output_path : str or pathlib.Path, optional
+        Destination path of the generated SVG file.
+        Defaults to mermaid_by_mi77.svg in the current working directory.
+        Ignored when svg_generation is False.
+    timeout : float or None, default 60
+        Maximum rendering duration in seconds.
+        None disables the timeout.
 
-    If svg_generation is False, return the SVG as a string
-    without saving a file. output_path is ignored.
+    Returns
+    -------
+    pathlib.Path or str
+        Path to the generated SVG file if svg_generation is True;
+        otherwise, the rendered SVG content.
 
-    Requires Mermaid CLI as an external dependency:
+    Raises
+    ------
+    RuntimeError
+        If Mermaid CLI is not installed.
+    subprocess.CalledProcessError
+        If the rendering process fails.
+    subprocess.TimeoutExpired
+        If rendering exceeds the specified timeout.
 
+    Notes
+    -----
+    Requires Mermaid CLI (mmdc) as an external dependency:
     ```bash
     npm install -g @mermaid-js/mermaid-cli
     ```

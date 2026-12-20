@@ -17,17 +17,36 @@ def decrypt_msoffice(
     save_to: str | Path | None = None,
 ) -> BytesIO:
     """
+    Decrypts a Microsoft Office file into an in-memory binary stream.
+
+    Parameters
+    ----------
+    path : str or pathlib.Path
+        Path to the source Office file.
+    password : str, optional
+        Decryption password. Prompts interactively if not specified
+        and the source file is encrypted.
+    save_to : str or pathlib.Path, optional
+        Destination path for persisting the decrypted content.
+
+    Returns
+    -------
+    io.BytesIO
+        Binary stream containing the decrypted file content,
+        positioned at the beginning of the stream.
+
     Notes
     -----
+    Unencrypted files are returned directly as binary streams
+    without persistence to save_to.
+
+    Supported file formats and encryption methods depend on
+    the underlying msoffcrypto-tool library.
+
     Password prompting uses Python's getpass(), which requires
-    a compatible interactive input environment.
-
-    In some WSL-hosted environments, particularly when accessing
-    Windows-mounted files from notebooks or non-interactive
-    sessions, the password prompt may not appear and execution
-    may remain blocked waiting for input.
-
-    Pass the password explicitly to avoid interactive prompting.
+    a compatible interactive input environment. In some WSL
+    environments, the prompt may not appear. Supply the password
+    explicitly to avoid interactive prompting.
     """
     with open(path, "rb") as source:
         file = OfficeFile(source)
@@ -60,7 +79,32 @@ def encrypt_msoffice(
     password: str | None = None,
     save_to: str | Path | None = None,
 ) -> BytesIO:
+    """
+    Encrypts a Microsoft Office OOXML file into an in-memory binary stream.
 
+    Parameters
+    ----------
+    path : str or pathlib.Path
+        Path to the source Office file.
+    password : str, optional
+        Encryption password. Prompts interactively if not specified.
+    save_to : str or pathlib.Path, optional
+        Destination path for persisting the encrypted content.
+
+    Returns
+    -------
+    io.BytesIO
+        Binary stream containing the encrypted file content,
+        positioned at the beginning of the stream.
+
+    Notes
+    -----
+    Encryption support is limited to OOXML formats and depends
+    on the underlying msoffcrypto-tool library.
+
+    Password prompting requires a compatible interactive input
+    environment. Supply the password explicitly to avoid prompting.
+    """
     with open(path, "rb") as source:
         file = OOXMLFile(source)
         stream = BytesIO()
@@ -85,14 +129,28 @@ def save_stream(
     path: str | Path,
 ) -> Path:
     """
-    Save an in-memory binary stream to a file.
+    Persists an in-memory binary stream through atomic file replacement.
 
-    Write the contents to a temporary file in the destination directory,
-    then atomically commit it to the destination, replacing any existing file.
-    Unlike direct writes, which truncate an existing file before writing,
-    atomic replacement preserves the original file if writing fails.
+    Parameters
+    ----------
+    stream : io.BytesIO
+        Binary stream containing the data to persist.
+    path : str or pathlib.Path
+        Destination file path.
 
-    Note: Atomic replacement does not guarantee durability against power loss.
+    Returns
+    -------
+    pathlib.Path
+        Path to the persisted file.
+
+    Notes
+    -----
+    Content is written to a temporary file in the destination
+    directory before atomically replacing the destination file.
+
+    The entire stream is persisted independently of its current
+    position. Atomic replacement does not guarantee durability
+    against power loss.
     """
     path = Path(path)
     temporary = None

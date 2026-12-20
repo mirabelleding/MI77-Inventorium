@@ -14,7 +14,27 @@ def introspect(
     obj: object,
     pprint: bool = False,
 ) -> dict[str, object]:
+    """
+    Returns structural and behavioural metadata of a Python object.
 
+    Parameters
+    ----------
+    obj : object
+        Class, instance, callable, or bound method to inspect.
+    pprint : bool, default False
+        Whether to pretty-print the inspection results.
+
+    Returns
+    -------
+    dict of str to object
+        Object metadata, including attributes, methods, inheritance,
+        signatures, and binding information where applicable.
+
+    Notes
+    -----
+    The returned metadata varies according to the type and structure
+    of the inspected object.
+    """
     if inspect.isclass(obj):
         cls = obj
 

@@ -38,25 +38,23 @@ with performance_measure("some optional name"):
   run_some_code()
 ```
 
-## Computations
-
-## `ComputationEngine`<br>
+## Computations - `ComputationComposer`<br>
 Evaluate named Python expressions against dictionaries, dataclasses, Pandas or Polars DataFrames, and Pandas Series indexed by variable names, with support for sequential formulas and custom namespaces.
 
 ### Defining Formulas
 
-`ComputationEngine` supports two equivalent constructor styles.
+`ComputationComposer` supports two equivalent constructor styles.
 
 **Keyword Expressions**
 ```python
-calc = ComputationEngine(
+calc = ComputationComposer(
     squared_norm="x**2 + y**2",
     norm="squared_norm**0.5",
 )
 ```
 **Formula Mapping**
 ```python
-calc = ComputationEngine(
+calc = ComputationComposer(
     formulas={
         "squared_norm": "x**2 + y**2",
         "norm": "squared_norm**0.5",
@@ -69,10 +67,10 @@ Formulas can be supplied through keyword arguments or a mapping, but not both.
 The optional `namespace` mapping exposes custom functions, modules, and constants to expressions.
 ```python
 def some_magic():
-    return "anything everything you can imagine."
+    return "everything anything you can imagine."
 
 
-Calculator(
+ComputationComposer(
     namespace={"some_magic": some_magic},
     creation="some_magic()",
 )
@@ -111,7 +109,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 
-from mi77_utils.computations import ComputationEngine
+from mi77_utils.computations import ComputationComposer
 
 
 @dataclass
@@ -156,7 +154,7 @@ def is_within_range(percentage):
     return percentage <= 100
 
 
-engine = ComputationEngine(
+engine = ComputationComposer(
     squared_norm="x**2 + y**2",
     norm=lambda squared_norm: squared_norm**0.5,
     ratio=lambda norm, z: norm / z,
