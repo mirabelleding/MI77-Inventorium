@@ -217,6 +217,43 @@ Encryption and decryption are implemented using [`msoffcrypto-tool`](https://git
 *Legacy `.xls` decryption is experimental; `.ppt` support is partial and experimental. Encryption support is limited to OOXML formats and is experimental.*
 
 
+---
+
+#### Rendering
+
+`mermaid_to_svg()`<br>
+Convert raw Mermaid definitions into SVG, with optional file persistence.
+
+Requires [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli)
+as an external dependency.
+
+```bash
+npm install -g @mermaid-js/mermaid-cli
+```
+
+Usage
+
+
+```python
+from mi77_utils.interops import mermaid_to_svg
+
+mermaid = """
+flowchart LR
+    A --> B --> C
+"""
+
+# Save to the current working directory by default
+mermaid_to_svg(mermaid)
+
+# Save to a specified path with a custom timeout
+mermaid_to_svg(mermaid, output_path="diagram_name_or_path.svg", timeout=120)
+
+# Return the raw SVG string without saving a file
+svg = mermaid_to_svg(mermaid, svg_generation=False)
+```
+Rendering times out after 60 seconds by default.
+Set `timeout=None` to disable the timeout.
+
 <hr>
 <p align="center">
   <img

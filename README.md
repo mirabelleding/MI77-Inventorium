@@ -21,9 +21,12 @@ Technical studies, concepts, and references across programming, software design,
 
 Abstractions, experimentations, and the art of composition.
 
-**[MI77-Utils](./atelier/mi77_utils/)** — A collection of Python utilities for computation, introspection, and interoperability.
+**[MI77-Utils](./atelier/mi77_utils/)** — Python utility library of reusable components and abstractions for computation, introspection, and interoperability.
 
-<hr>
+#### Installation
+```bash
+pip install git+https://github.com/mirabelleding/MI77-Inventorium.git
+```
 
 <p align="center">
   <img
