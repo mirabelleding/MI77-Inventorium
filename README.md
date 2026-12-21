@@ -8,18 +8,18 @@ computational systems, abstraction, and the art of composition.*
 - **Abstraction** — Generalization of common structures and behaviour through reusable interfaces and implementation-independent contracts.
 - **Composition** — Construction of systems through modularity, interoperability and component reuse.
 - **Implementation** — Computational realization of concepts, mathematical formulations and algorithms.
-- **Optimization** — Improvement of computational efficiency and resource utilization through empirical evaluation and trade-off analyses.
+- **Optimization** — Improvement of computational efficiency and resource utilization through analytical simplification, algorithmic refinement and empirical evaluation.
 - **Architecture** — Organization of component responsibilities, interfaces, dependencies and execution boundaries.
 
 ## Collections
 
-### [Notes Archives](./notes_archives/)
+### [Studium](./studium/)
 
 Technical studies, concepts, and references across programming, software design, and machine intelligence.
 
 ### [Atelier](./atelier/)
 
-Abstractions, experimentations, and the art of composition.
+Where ideas become abstractions, and abstractions become code.
 
 **[MI77-Utils](./atelier/mi77_utils/)** — Python utility library of reusable components and abstractions for computation, introspection, and interoperability.
 
