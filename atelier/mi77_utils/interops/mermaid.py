@@ -56,27 +56,24 @@ def mermaid_to_svg(
     if executable is None:
         raise RuntimeError("Mermaid CLI (mmdc) is not installed.")
 
-    with TemporaryDirectory() as directory:
-        output = Path(directory) / "diagram.svg"
-
-        subprocess.run(
-            [
-                executable,
-                "-i", "-",
-                "-o", str(output),
-                "-b", "transparent",
-            ],
-            input=mermaid_str,
-            encoding="utf-8",
-            capture_output=True,
-            check=True,
-            timeout=timeout,
-        )
-
-        svg = output.read_text(encoding="utf-8")
+    result = subprocess.run(
+        [
+            executable,
+            "-i", "-",
+            "-o", "-",
+            "-e", "svg",
+            "-b", "transparent",
+            "-q",
+        ],
+        input=mermaid_str,
+        encoding="utf-8",
+        capture_output=True,
+        check=True,
+        timeout=timeout,
+    )
 
     if not svg_generation:
-        return svg
+        return result.stdout
 
     path = (
         Path(output_path)
@@ -84,6 +81,6 @@ def mermaid_to_svg(
         else Path.cwd() / "mermaid_by_mi77.svg"
     )
 
-    path.write_text(svg, encoding="utf-8")
+    path.write_text(result.stdout, encoding="utf-8")
 
     return path
