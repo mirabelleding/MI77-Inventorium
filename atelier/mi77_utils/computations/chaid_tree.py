@@ -14,12 +14,26 @@ follows first-match evaluation of compound Boolean predicates.
 The resulting representation permits vectorized inference without
 explicit reconstruction of the original decision tree.
 """
+
 import operator
 import re
 from typing import NamedTuple
 
 import numpy as np
 import polars as pl
+
+
+# ----- Numerical validation -----
+def _finite_number(value: float | str | None) -> float:
+    if (
+        value is None
+        or not np.isfinite(number := float(value))
+    ):
+        raise ValueError(
+            f"Expected a non-null finite number: {value}"
+        )
+
+    return number
 
 
 # ----- Scoring -----
@@ -32,7 +46,26 @@ class Scorecard(NamedTuple):
     missing_score: int | None
 
 
-def _build_scorecard(row: dict) -> Scorecard:
+def _operator_indices(row: dict) -> list[int]:
+    indices = sorted(
+        int(column[3:])
+        for column, value in row.items()
+        if re.fullmatch(r"op_\d+", column)
+        and value is not None
+    )
+
+    if indices != list(range(1, len(indices) + 1)):
+        raise ValueError(
+            "Scoring operators must be consecutively numbered"
+        )
+
+    return indices
+
+
+def _build_scorecard(
+    row: dict,
+    feature_col: str,
+) -> Scorecard:
     """
     The CHAID-derived scorecard encodes contiguous numerical
     partitions through descending inclusive lower bounds (>=)
@@ -45,15 +78,11 @@ def _build_scorecard(row: dict) -> Scorecard:
     bins = []
     scores = []
 
-    n = 1
+    indices = _operator_indices(row)
 
-    while (symbol := row.get(f"op_{n}")) is not None:
-        threshold = row[f"range_{n}"]
-
-        if threshold is None or not np.isfinite(threshold):
-            raise ValueError(
-                f"Invalid threshold: {threshold}"
-            )
+    for n in indices:
+        symbol = row[f"op_{n}"]
+        threshold = _finite_number(row[f"range_{n}"])
 
         match symbol:
             case ">=":
@@ -68,7 +97,7 @@ def _build_scorecard(row: dict) -> Scorecard:
                 if (
                     not thresholds
                     or threshold != thresholds[-1]
-                    or row.get(f"op_{n + 1}") is not None
+                    or n != indices[-1]
                 ):
                     raise ValueError(
                         "Invalid terminal interval"
@@ -82,13 +111,11 @@ def _build_scorecard(row: dict) -> Scorecard:
         bins.append(row[f"bin_{n}"])
         scores.append(row[f"score_{n}"])
 
-        n += 1
-
     if len(bins) != len(thresholds) + 1:
         raise ValueError("Missing terminal interval")
 
     return Scorecard(
-        feature=row["variable_name"],
+        feature=row[feature_col],
         thresholds=np.array(
             thresholds[::-1],
             dtype=np.float64,
@@ -108,9 +135,13 @@ def _build_scorecard(row: dict) -> Scorecard:
 
 def compile_scorecards(
     configuration: pl.DataFrame,
+    feature_col: str,
 ) -> tuple[Scorecard, ...]:
+    if configuration.is_empty():
+        raise ValueError("Empty scoring configuration")
+
     return tuple(
-        _build_scorecard(row)
+        _build_scorecard(row, feature_col)
         for row in configuration.iter_rows(named=True)
     )
 
@@ -132,7 +163,7 @@ def _score(
         pl.Series(scorecard.bins[indices])
         .set(
             missing,
-            scorecard.missing_bin
+            scorecard.missing_bin,
         )
     )
 
@@ -188,14 +219,9 @@ def _parse_interval(
     left: str = "<=",
     right: str = "<=",
 ) -> pl.Expr:
-    if (
-        not np.isfinite(lower)
-        or not np.isfinite(upper)
-        or lower > upper
-        or (
-            lower == upper
-            and "<" in (left, right)
-        )
+    if lower > upper or (
+        lower == upper
+        and "<" in (left, right)
     ):
         raise ValueError(
             f"Invalid interval: {lower} {left} x {right} {upper}"
@@ -223,7 +249,10 @@ def _parse_condition(
     )
 
     if between:
-        lower, upper = map(float, between.groups())
+        lower, upper = map(
+            _finite_number,
+            between.groups(),
+        )
 
         return _parse_interval(column, lower, upper)
 
@@ -239,8 +268,10 @@ def _parse_condition(
 
         return _parse_interval(
             column,
-            float(lower), float(upper),
-            left, right,
+            _finite_number(lower),
+            _finite_number(upper),
+            left,
+            right,
         )
 
     comparison = re.fullmatch(
@@ -258,7 +289,7 @@ def _parse_condition(
     # A standalone operand implies equality.
     compare = OPERATORS[symbol or "="]
 
-    return compare(column, float(operand))
+    return compare(column, _finite_number(operand))
 
 
 def _build_condition(
@@ -282,7 +313,7 @@ def _build_condition(
 
 def compile_segments(
     configuration: pl.DataFrame,
-    features: set[str],
+    segment_name: str,
 ) -> pl.Expr:
     """
     Compile compound predicates in configuration order.
@@ -294,14 +325,14 @@ def compile_segments(
     features = tuple(
         column
         for column in configuration.columns
-        if column in features
+        if column != segment_name
     )
 
     expression = None
 
     for row in configuration.iter_rows(named=True):
         condition = _build_condition(row, features)
-        segment = int(row["output"])
+        segment = int(row[segment_name])
 
         expression = (
             pl.when(condition).then(segment)
@@ -324,6 +355,7 @@ def chaid_tree(
     score_config: pl.DataFrame,
     segment_config: pl.DataFrame,
     *,
+    feature_col: str = "variable_name",
     score_name: str = "sum_score",
     segment_name: str = "segment",
 ) -> pl.DataFrame:
@@ -342,10 +374,13 @@ def chaid_tree(
     segment_config : pl.DataFrame
         Ordered compound predicates and their corresponding
         segment identifiers.
+    feature_col : str, default="variable_name"
+        Column identifying features in the scoring configuration.
     score_name : str, default="sum_score"
-        Column name for the aggregate score.
+        Aggregate score column used for segmentation and output.
     segment_name : str, default="segment"
-        Column name for the assigned segment.
+        Segment identifier column in the segmentation configuration
+        and resulting DataFrame.
 
     Returns
     -------
@@ -361,11 +396,14 @@ def chaid_tree(
     Segment assignment follows first-match precedence. Observations
     satisfying no segmentation rule receive a null segment.
     """
-    scorecards = compile_scorecards(score_config)
+    scorecards = compile_scorecards(
+        configuration=score_config,
+        feature_col=feature_col,
+    )
 
     segmentation = compile_segments(
-        segment_config,
-        features=set(data.columns) | {score_name},
+        configuration=segment_config,
+        segment_name=segment_name,
     )
 
     score_columns = [
