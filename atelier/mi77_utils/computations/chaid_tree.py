@@ -1,10 +1,3 @@
-import operator
-import re
-from typing import NamedTuple
-
-import numpy as np
-import polars as pl
-
 """
 Chi-squared Automatic Interaction Detection (CHAID).
 
@@ -21,6 +14,13 @@ follows first-match evaluation of compound Boolean predicates.
 The resulting representation permits vectorized inference without
 explicit reconstruction of the original decision tree.
 """
+import operator
+import re
+from typing import NamedTuple
+
+import numpy as np
+import polars as pl
+
 
 # ----- Scoring -----
 class Scorecard(NamedTuple):
@@ -47,23 +47,45 @@ def _build_scorecard(row: dict) -> Scorecard:
 
     n = 1
 
-    while (operator := row.get(f"op_{n}")) is not None:
-        match operator:
+    while (symbol := row.get(f"op_{n}")) is not None:
+        threshold = row[f"range_{n}"]
+
+        if threshold is None or not np.isfinite(threshold):
+            raise ValueError(
+                f"Invalid threshold: {threshold}"
+            )
+
+        match symbol:
             case ">=":
-                thresholds.append(row[f"range_{n}"])
+                if thresholds and threshold >= thresholds[-1]:
+                    raise ValueError(
+                        "Thresholds must be strictly descending"
+                    )
+
+                thresholds.append(threshold)
 
             case "<":
-                pass
+                if (
+                    not thresholds
+                    or threshold != thresholds[-1]
+                    or row.get(f"op_{n + 1}") is not None
+                ):
+                    raise ValueError(
+                        "Invalid terminal interval"
+                    )
 
             case _:
                 raise ValueError(
-                    f"Unsupported operator: {operator}"
+                    f"Unsupported operator: {symbol}"
                 )
 
         bins.append(row[f"bin_{n}"])
         scores.append(row[f"score_{n}"])
 
         n += 1
+
+    if len(bins) != len(thresholds) + 1:
+        raise ValueError("Missing terminal interval")
 
     return Scorecard(
         feature=row["variable_name"],
@@ -108,7 +130,10 @@ def _score(
 
     bins = (
         pl.Series(scorecard.bins[indices])
-        .set(missing, scorecard.missing_bin)
+        .set(
+            missing,
+            scorecard.missing_bin
+        )
     )
 
     scores = (
@@ -145,11 +170,42 @@ def assign_scores(
 
 OPERATORS = {
     ">=": operator.ge,
+    "≥": operator.ge,
     "<=": operator.le,
+    "≤": operator.le,
     ">": operator.gt,
     "<": operator.lt,
     "=": operator.eq,
 }
+
+NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?"
+
+
+def _parse_interval(
+    column: pl.Expr,
+    lower: float,
+    upper: float,
+    left: str = "<=",
+    right: str = "<=",
+) -> pl.Expr:
+    if (
+        not np.isfinite(lower)
+        or not np.isfinite(upper)
+        or lower > upper
+        or (
+            lower == upper
+            and "<" in (left, right)
+        )
+    ):
+        raise ValueError(
+            f"Invalid interval: {lower} {left} x {right} {upper}"
+        )
+
+    return (
+        OPERATORS[left](lower, column)
+        & OPERATORS[right](column, upper)
+    )
+
 
 def _parse_condition(
     feature: str,
@@ -158,42 +214,51 @@ def _parse_condition(
     column = pl.col(feature)
     condition = condition.strip().upper()
 
-    match condition:
-        case "=NULL":
-            return column.is_null()
+    if condition == "=NULL":
+        return column.is_null()
 
-        case _ if condition.startswith("BETWEEN("):
-            if not condition.endswith(")"):
-                raise ValueError(
-                    f"Invalid interval: {condition}"
-                )
+    between = re.fullmatch(
+        rf"BETWEEN\(\s*({NUMBER})\s*,\s*({NUMBER})\s*\)",
+        condition,
+    )
 
-            lower, upper = map(
-                float,
-                condition[8:-1].split(","),
-            )
+    if between:
+        lower, upper = map(float, between.groups())
 
-            return column.is_between(
-                lower, upper,
-                closed="both",
-            )
+        return _parse_interval(column, lower, upper)
 
-        case _:
-            comparison = re.fullmatch(
-                r"(>=|<=|>|<|=)?\s*(.+)",
-                condition,
-            )
+    interval = re.fullmatch(
+        rf"({NUMBER})\s*(<=|≤|<)\s*"
+        rf"[A-Z_]\w*\s*"
+        rf"(<=|≤|<)\s*({NUMBER})",
+        condition,
+    )
 
-            if comparison is None:
-                raise ValueError(
-                    f"Invalid condition: {condition}"
-                )
+    if interval:
+        lower, left, right, upper = interval.groups()
 
-            symbol, operand = comparison.groups()
-            # Standalone operand implies equality.
-            compare = OPERATORS[symbol or "="]
+        return _parse_interval(
+            column,
+            float(lower), float(upper),
+            left, right,
+        )
 
-            return compare(column, float(operand))
+    comparison = re.fullmatch(
+        rf"(>=|<=|≥|≤|>|<|=)?\s*({NUMBER})",
+        condition,
+    )
+
+    if comparison is None:
+        raise ValueError(
+            f"Invalid condition: {condition}"
+        )
+
+    symbol, operand = comparison.groups()
+
+    # A standalone operand implies equality.
+    compare = OPERATORS[symbol or "="]
+
+    return compare(column, float(operand))
 
 
 def _build_condition(
@@ -251,11 +316,7 @@ def compile_segments(
     if expression is None:
         raise ValueError("Empty segmentation configuration")
 
-    return (
-        expression
-        .otherwise(None)
-        .alias("segment")
-    )
+    return expression.otherwise(None)
 
 
 def chaid_tree(
@@ -304,7 +365,7 @@ def chaid_tree(
 
     segmentation = compile_segments(
         segment_config,
-        score_name=score_name,
+        features=set(data.columns) | {score_name},
     )
 
     score_columns = [
